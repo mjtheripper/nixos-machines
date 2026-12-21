@@ -23,7 +23,7 @@ it. There is no template to clone.
 Build the ISO:
 
 ```
-nix build .#installer-iso
+nix build .#installer-iso --extra-experimental-features nix-command --extra-experimental-features flakes
 ```
 
 Create the VM, from your own computer. Its name picks the machine:
