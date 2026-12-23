@@ -28,7 +28,7 @@
       # One entry per machine. The name must equal the Proxmox VM's name: that is how the
       # installer knows which of these to install.
       mkMachine =
-        name: k8s_control_plane
+        name: 
         nixpkgs.lib.nixosSystem {
           inherit system;
           modules = [
