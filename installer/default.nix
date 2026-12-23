@@ -24,7 +24,7 @@
   ...
 }:
 let
-  defaultRepo = "https://github.com/lmanzke/nixos-machines.git";
+  defaultRepo = "https://github.com/mjtheripper/nixos-machines.git";
 
   install = pkgs.writeShellApplication {
     name = "install-nixos";
@@ -171,7 +171,7 @@ in
   environment.systemPackages = [ install ];
 
   programs.ssh.knownHosts."github.com".publicKey =
-    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl";
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJJZWXwos1k8r/0gse1JH7Q3isGBi3XPp5AfRrHpg/41";
 
   systemd.services.nixos-auto-install = {
     description = "Install the machine named on the cloud-init drive";
