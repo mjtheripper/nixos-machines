@@ -55,6 +55,8 @@ Options:
   --file-storage NAME  Directory storage for the ISO and the snippet (default: local).
   --bridge NAME        Network bridge (default: vmbr0).
   --vlan ID            VLAN tag for the NIC (default: none).
+  --mac MAC NIC        MAC address, e.g. BC:24:11:08:BB:D7 (default: set by Proxmox). 
+                       Must be unicast and not used by another VM.
   --dns IP             DNS server (default: the gateway).
   --user NAME          cloud-init login user (default: nixos).
   --cores N            (default: 2)
@@ -83,7 +85,7 @@ fail() {
 
 NAME="" VMID="" IP="" GATEWAY="" SSH_KEY="" REPO="" ISO=""
 BRANCH="main" FLAKE_DIR="." DEPLOY_KEY="" AGE_KEY="" STORAGE="local-lvm" FILE_STORAGE="local"
-BRIDGE="vmbr0" VLAN="" DNS="" CI_USER="nixos" CORES=2 MEMORY=4096 DISK=20
+BRIDGE="vmbr0" VLAN="" MAC="" DNS="" CI_USER="nixos" CORES=2 MEMORY=4096 DISK=20
 CPU="x86-64-v2-AES" START=1 DRY_RUN=0 HOST="" SUDO=0
 # Set only by this script when it runs itself on the Proxmox host during a remote dry run:
 # the ISO was not uploaded, so its absence there is expected.
@@ -134,6 +136,7 @@ while [ $# -gt 0 ]; do
     --file-storage) FILE_STORAGE="$2" ;;
     --bridge) BRIDGE="$2" ;;
     --vlan) VLAN="$2" ;;
+    --mac) MAC="$2" ;;
     --dns) DNS="$2" ;;
     --user) CI_USER="$2" ;;
     --cores) CORES="$2" ;;
@@ -156,6 +159,16 @@ for number in CORES MEMORY DISK; do
   [[ "${!number}" =~ ^[0-9]+$ ]] || die_usage "--$(echo "$number" | tr 'A-Z' 'a-z') must be a number"
 done
 [ -z "$VLAN" ] || [[ "$VLAN" =~ ^[0-9]+$ ]] || die_usage "--vlan must be a number"
+if [ -n "$MAC" ]; then
+  [[ "$MAC" =~ ^[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5}$ ]] ||
+    die_usage "--mac must look like BC:24:11:AA:BB:CC"
+  # Unicast only: the lowest bit of the first octet must be 0.
+  if (( 0x${MAC:0:2} & 1 )); then
+    die_usage "--mac must be a unicast address (first octet even)"
+  fi
+  MAC="${MAC^^}"
+fi
+
 DNS="${DNS:-$GATEWAY}"
 [ "$SUDO" -eq 0 ] || [ -n "$HOST" ] || die_usage "--sudo only makes sense with --host"
 
@@ -189,6 +202,7 @@ if [ -n "$HOST" ]; then
     --cores "$CORES" --memory "$MEMORY" --disk "$DISK" --cpu "$CPU")
   [ -z "$REPO" ] || REMOTE_ARGS+=(--repo "$REPO")
   [ -z "$VLAN" ] || REMOTE_ARGS+=(--vlan "$VLAN")
+  [ -z "$MAC" ] || REMOTE_ARGS+=(--mac "$MAC")
   [ "$START" -eq 1 ] || REMOTE_ARGS+=(--no-start)
   [ "$DRY_RUN" -eq 0 ] || REMOTE_ARGS+=(--dry-run)
 
@@ -249,6 +263,9 @@ command -v qm >/dev/null && command -v pvesm >/dev/null ||
 if qm status "$VMID" >/dev/null 2>&1; then
   fail "VM $VMID already exists; this script only creates"
 fi
+if [ -n "$MAC" ] && grep -qiE "=$MAC([,[:space:]]|$)" /etc/pve/qemu-server/*.conf 2>/dev/null; then
+  fail "MAC $MAC is already used by another VM"
+fi
 
 # `pvesm status --content X` prints a header and one row per storage allowing X.
 storage_allows() {
@@ -280,6 +297,7 @@ esac
 SNIPPET_NAME="self-install-$NAME.yml"
 SNIPPET="$SNIPPET_DIR/$SNIPPET_NAME"
 NET0="virtio,bridge=$BRIDGE"
+[ -z "$MAC" ] || NET0="virtio=$MAC,bridge=$BRIDGE"
 [ -z "$VLAN" ] || NET0="$NET0,tag=$VLAN"
 
 # The keys the installer reads from vendor-data (machines/installer/module.nix).
