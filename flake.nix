@@ -49,6 +49,7 @@
     {
       nixosConfigurations = {
         autoinstall-test = mkMachine "autoinstall-test";
+        k8s-control-plane = mkMachine "k8s-control-plane";
 
         inherit installer;
       };
